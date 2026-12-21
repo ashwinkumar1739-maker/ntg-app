@@ -1,0 +1,56 @@
+name: Build NTG APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the repository files
+        uses: actions/checkout@v4
+
+      - name: Unzip the project
+        run: unzip -o "$(ls NTG_Project*.zip | head -n 1)"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create platform folders (android/ios) in a temporary project
+        run: flutter create --org com.naikrish --project-name ntg tmp_app
+
+      - name: Copy our code over the temporary project
+        run: |
+          rm -rf tmp_app/lib tmp_app/test
+          cp -r ntg_flutter/lib tmp_app/lib
+          cp -r ntg_flutter/test tmp_app/test
+          cp ntg_flutter/pubspec.yaml tmp_app/pubspec.yaml
+          cp ntg_flutter/analysis_options.yaml tmp_app/analysis_options.yaml
+
+      - name: Get packages
+        working-directory: tmp_app
+        run: flutter pub get
+
+      - name: Run tests
+        working-directory: tmp_app
+        continue-on-error: true
+        run: flutter test
+
+      - name: Build debug APK
+        working-directory: tmp_app
+        run: flutter build apk --debug
+
+      - name: Save the APK so you can download it
+        uses: actions/upload-artifact@v4
+        with:
+          name: ntg-debug-apk
+          path: tmp_app/build/app/outputs/flutter-apk/app-debug.apk
